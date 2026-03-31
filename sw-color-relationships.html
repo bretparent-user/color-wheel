@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SW Color Relationships</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: #12111a;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            padding: 0.85rem 1.5rem;
+            border-bottom: 1px solid #1e1d2e;
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+            flex-shrink: 0;
+            background: #0e0d18;
+        }
+
+        header h1 {
+            font-size: 1rem;
+            font-weight: 300;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: #fff;
+            white-space: nowrap;
+        }
+
+        header .subtitle {
+            font-size: 0.75rem;
+            color: #555;
+            letter-spacing: 0.05em;
+        }
+
+        .main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ── Left panel: color browser ── */
+        .browser {
+            width: 300px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #1e1d2e;
+        }
+
+        .search-bar {
+            padding: 0.7rem;
+            border-bottom: 1px solid #1e1d2e;
+            flex-shrink: 0;
+        }
+
+        .search-bar input {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            background: #1c1b2e;
+            color: #e0e0e0;
+            border: 1px solid #2e2d44;
+            border-radius: 7px;
+            font-size: 0.85rem;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        .search-bar input::placeholder { color: #4a4a6a; }
+        .search-bar input:focus { border-color: #5599ff; }
+
+        .color-count {
+            padding: 0.3rem 0.75rem 0.2rem;
+            font-size: 0.7rem;
+            color: #4a4a6a;
+            flex-shrink: 0;
+        }
+
+        #color-grid {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.6rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 3px;
+            align-content: flex-start;
+            scrollbar-width: thin;
+            scrollbar-color: #2e2d44 transparent;
+        }
+
+        #color-grid::-webkit-scrollbar { width: 5px; }
+        #color-grid::-webkit-scrollbar-thumb { background: #2e2d44; border-radius: 3px; }
+
+        .swatch {
+            width: 46px;
+            height: 46px;
+            border-radius: 5px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.1s, border-color 0.1s, box-shadow 0.1s;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .swatch:hover {
+            transform: scale(1.15);
+            z-index: 2;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .swatch.active {
+            border-color: #fff;
+            transform: scale(1.1);
+            z-index: 1;
+            box-shadow: 0 0 0 1px rgba(255,255,255,0.3);
+        }
+
+        /* ── Right panel ── */
+        .panel {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.5rem 1.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.75rem;
+            scrollbar-width: thin;
+            scrollbar-color: #2e2d44 transparent;
+        }
+
+        .panel::-webkit-scrollbar { width: 5px; }
+        .panel::-webkit-scrollbar-thumb { background: #2e2d44; border-radius: 3px; }
+
+        /* Selected color display */
+        .selected-card {
+            display: flex;
+            align-items: center;
+            gap: 1.1rem;
+            padding: 1.1rem;
+            background: rgba(255,255,255,0.04);
+            border-radius: 10px;
+            border: 1px solid #1e1d2e;
+            min-height: 96px;
+        }
+
+        .selected-swatch {
+            width: 70px;
+            height: 70px;
+            border-radius: 8px;
+            flex-shrink: 0;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .selected-info h2 {
+            font-size: 1.05rem;
+            font-weight: 500;
+            color: #fff;
+            line-height: 1.3;
+        }
+
+        .selected-info .sw-id {
+            font-size: 0.75rem;
+            color: #666;
+            margin: 0.2rem 0 0.3rem;
+        }
+
+        .selected-info .rgb-val {
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.75rem;
+            color: #888;
+        }
+
+        .empty-hint {
+            color: #3a3a5a;
+            font-size: 0.9rem;
+        }
+
+        /* Relationship section */
+        .rel-header {
+            display: flex;
+            align-items: flex-end;
+            gap: 1.5rem;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .field label {
+            font-size: 0.68rem;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+            color: #666;
+        }
+
+        .select-wrap {
+            position: relative;
+        }
+
+        .select-wrap::after {
+            content: '▾';
+            position: absolute;
+            right: 0.8rem;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            color: #777;
+            font-size: 0.8rem;
+        }
+
+        select {
+            padding: 0.55rem 2rem 0.55rem 0.8rem;
+            background: #1c1b2e;
+            color: #e0e0e0;
+            border: 1px solid #2e2d44;
+            border-radius: 7px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            outline: none;
+            appearance: none;
+            -webkit-appearance: none;
+            transition: border-color 0.15s;
+        }
+
+        select:focus { border-color: #5599ff; }
+
+        /* Result cards */
+        .results-label {
+            font-size: 0.68rem;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+            color: #666;
+            margin-bottom: -0.5rem;
+        }
+
+        .results-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.85rem;
+        }
+
+        .result-card {
+            width: 140px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+            cursor: pointer;
+        }
+
+        .result-card-swatch {
+            width: 140px;
+            height: 96px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.07);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .result-card:hover .result-card-swatch {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+        }
+
+        .result-name {
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: #ccc;
+            line-height: 1.3;
+        }
+
+        .result-sw {
+            font-size: 0.72rem;
+            color: #666;
+        }
+
+        .result-rgb {
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.7rem;
+            color: #777;
+        }
+
+        .results-empty {
+            color: #3a3a5a;
+            font-size: 0.85rem;
+        }
+
+        /* Loading state */
+        .loading-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.85rem;
+            width: 100%;
+            padding: 2rem 0;
+            color: #4a4a6a;
+            font-size: 0.82rem;
+        }
+
+        .spinner {
+            width: 28px;
+            height: 28px;
+            border: 2.5px solid #2e2d44;
+            border-top-color: #5599ff;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .error-msg {
+            color: #c44;
+            font-size: 0.8rem;
+            padding: 1rem 0.75rem;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Sherwin-Williams — Color Relationships</h1>
+    <span class="subtitle" id="header-count">Loading…</span>
+</header>
+
+<div class="main">
+
+    <!-- Left: browse/search -->
+    <div class="browser">
+        <div class="search-bar">
+            <input type="search" id="search" placeholder="Search name or SW number…" autocomplete="off">
+        </div>
+        <div class="color-count" id="color-count"></div>
+        <div id="color-grid">
+            <div class="loading-state">
+                <div class="spinner"></div>
+                <span>Fetching paint catalog…</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: selected + relationships -->
+    <div class="panel">
+
+        <div class="selected-card" id="selected-card">
+            <p class="empty-hint">← Select a color from the palette</p>
+        </div>
+
+        <div class="rel-header">
+            <div class="field">
+                <label for="relationship">Relationship</label>
+                <div class="select-wrap">
+                    <select id="relationship">
+                        <option value="primary" selected>Primary</option>
+                        <option value="complement">Complement</option>
+                        <option value="triad">Triad</option>
+                        <option value="square">Square</option>
+                        <option value="tetradic">Tetradic</option>
+                        <option value="analogous">Analogous</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="field">
+            <div class="results-label">Matching Colors</div>
+            <div class="results-grid" id="results">
+                <p class="results-empty">Select a color to see its relationships</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    let allColors  = [];
+    let activeId   = null;
+    let mode       = 'primary';
+
+    // ── Color math ──────────────────────────────────────────
+
+    function hexToRgb(hex) {
+        return [
+            parseInt(hex.slice(0, 2), 16),
+            parseInt(hex.slice(2, 4), 16),
+            parseInt(hex.slice(4, 6), 16)
+        ];
+    }
+
+    function rgbToHsl(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        let h = 0, s = 0;
+        const l = (max + min) / 2;
+        if (max !== min) {
+            const d = max - min;
+            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            switch (max) {
+                case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+                case g: h = ((b - r) / d + 2) / 6; break;
+                case b: h = ((r - g) / d + 4) / 6; break;
+            }
+        }
+        return [h * 360, s * 100, l * 100];
+    }
+
+    function hueDist(a, b) {
+        const d = Math.abs(a - b) % 360;
+        return d > 180 ? 360 - d : d;
+    }
+
+    // Find the closest SW color to a target HSL, optionally excluding IDs
+    // Hue is weighted 3× to preserve the color relationship intent
+    function findClosest(targetH, targetS, targetL, excludeIds = []) {
+        let best = null, bestDist = Infinity;
+        for (const c of allColors) {
+            if (excludeIds.includes(c.colorId)) continue;
+            const dist = hueDist(c.h, targetH) * 3
+                       + Math.abs(c.s - targetS) * 0.3
+                       + Math.abs(c.l - targetL) * 0.3;
+            if (dist < bestDist) { bestDist = dist; best = c; }
+        }
+        return best;
+    }
+
+    // For Primary: find the most saturated color within ±30° of the target hue
+    function findPrimary(targetH, excludeIds = []) {
+        const candidates = allColors
+            .filter(c => !excludeIds.includes(c.colorId) && hueDist(c.h, targetH) <= 30)
+            .sort((a, b) => b.s - a.s);
+        return candidates[0] ?? null;
+    }
+
+    // ── Relationship logic ───────────────────────────────────
+
+    function getRelationshipColors(color) {
+        if (mode === 'primary') {
+            const r = findPrimary(0);
+            const g = findPrimary(120, r ? [r.colorId] : []);
+            const b = findPrimary(240, [r?.colorId, g?.colorId].filter(Boolean));
+            return [r, g, b].filter(Boolean);
+        }
+
+        if (!color) return [];
+
+        const { h, s, l, colorId } = color;
+        const ex = [colorId];
+
+        switch (mode) {
+            case 'complement': {
+                const c1 = findClosest((h + 180) % 360, s, l, ex);
+                return [color, c1].filter(Boolean);
+            }
+            case 'triad': {
+                const c1 = findClosest((h + 120) % 360, s, l, ex);
+                if (c1) ex.push(c1.colorId);
+                const c2 = findClosest((h + 240) % 360, s, l, ex);
+                return [color, c1, c2].filter(Boolean);
+            }
+            case 'square': {
+                const c1 = findClosest((h + 90)  % 360, s, l, ex);
+                if (c1) ex.push(c1.colorId);
+                const c2 = findClosest((h + 180) % 360, s, l, ex);
+                if (c2) ex.push(c2.colorId);
+                const c3 = findClosest((h + 270) % 360, s, l, ex);
+                return [color, c1, c2, c3].filter(Boolean);
+            }
+            case 'tetradic': {
+                const c1 = findClosest((h + 60)  % 360, s, l, ex);
+                if (c1) ex.push(c1.colorId);
+                const c2 = findClosest((h + 180) % 360, s, l, ex);
+                if (c2) ex.push(c2.colorId);
+                const c3 = findClosest((h + 240) % 360, s, l, ex);
+                return [color, c1, c2, c3].filter(Boolean);
+            }
+            case 'analogous': {
+                const prev = findClosest((h - 30 + 360) % 360, s, l, ex);
+                if (prev) ex.push(prev.colorId);
+                const next = findClosest((h + 30) % 360, s, l, ex);
+                return [prev, color, next].filter(Boolean);
+            }
+            default: return [];
+        }
+    }
+
+    // ── Rendering ────────────────────────────────────────────
+
+    function renderGrid(colors) {
+        const grid = document.getElementById('color-grid');
+        grid.innerHTML = '';
+
+        document.getElementById('color-count').textContent =
+            `${colors.length.toLocaleString()} color${colors.length !== 1 ? 's' : ''}`;
+
+        if (colors.length === 0) {
+            grid.innerHTML = '<p style="color:#3a3a5a;font-size:0.82rem;padding:0.5rem;">No matches</p>';
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (const c of colors) {
+            const el = document.createElement('div');
+            el.className = 'swatch' + (c.colorId === activeId ? ' active' : '');
+            el.style.background = `#${c.hex}`;
+            el.title = `${c.name}\n${c.identifier}`;
+            el.dataset.id = c.colorId;
+            el.addEventListener('click', () => selectColor(c.colorId));
+            frag.appendChild(el);
+        }
+        grid.appendChild(frag);
+    }
+
+    function renderSelectedCard(color) {
+        const card = document.getElementById('selected-card');
+        if (!color) {
+            card.innerHTML = '<p class="empty-hint">← Select a color from the palette</p>';
+            return;
+        }
+        card.innerHTML = `
+            <div class="selected-swatch" style="background:#${color.hex};"></div>
+            <div class="selected-info">
+                <h2>${color.name}</h2>
+                <div class="sw-id">${color.identifier}</div>
+                <div class="rgb-val">rgb(${color.r}, ${color.g}, ${color.b})</div>
+            </div>
+        `;
+    }
+
+    function renderResults(colors) {
+        const container = document.getElementById('results');
+
+        if (!colors || colors.length === 0) {
+            container.innerHTML = '<p class="results-empty">Select a color to see its relationships</p>';
+            return;
+        }
+
+        container.innerHTML = '';
+        const frag = document.createDocumentFragment();
+
+        for (const c of colors) {
+            const card = document.createElement('div');
+            card.className = 'result-card';
+            card.title = `Select ${c.name}`;
+            card.innerHTML = `
+                <div class="result-card-swatch" style="background:#${c.hex};"></div>
+                <div class="result-name">${c.name}</div>
+                <div class="result-sw">${c.identifier}</div>
+                <div class="result-rgb">rgb(${c.r}, ${c.g}, ${c.b})</div>
+            `;
+            card.addEventListener('click', () => selectColor(c.colorId));
+            frag.appendChild(card);
+        }
+
+        container.appendChild(frag);
+    }
+
+    // ── State updates ────────────────────────────────────────
+
+    function selectColor(colorId) {
+        activeId = colorId;
+        const color = allColors.find(c => c.colorId === colorId) ?? null;
+
+        // Update active highlight in grid
+        document.querySelectorAll('.swatch').forEach(el => {
+            el.classList.toggle('active', el.dataset.id == colorId);
+        });
+
+        renderSelectedCard(color);
+        renderResults(getRelationshipColors(color));
+    }
+
+    function refreshResults() {
+        if (mode === 'primary') {
+            renderResults(getRelationshipColors(null));
+            return;
+        }
+        if (activeId == null) return;
+        const color = allColors.find(c => c.colorId === activeId) ?? null;
+        renderResults(getRelationshipColors(color));
+    }
+
+    // ── Event listeners ──────────────────────────────────────
+
+    document.getElementById('search').addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
+        if (!q) {
+            renderGrid(allColors);
+        } else {
+            const norm = q.replace(/^sw\s*/, '').replace(/\s+/g, '');
+            const filtered = allColors.filter(c => {
+                const id = c.identifier.toLowerCase().replace('sw', '').replace(/\s+/g, '');
+                return id.includes(norm) || c.name.toLowerCase().includes(q);
+            });
+            renderGrid(filtered);
+        }
+        // Re-apply active highlight after re-render
+        if (activeId != null) {
+            const el = document.querySelector(`.swatch[data-id="${activeId}"]`);
+            if (el) el.classList.add('active');
+        }
+    });
+
+    document.getElementById('relationship').addEventListener('change', function () {
+        mode = this.value;
+        refreshResults();
+    });
+
+    // ── Data loading ─────────────────────────────────────────
+
+    async function loadColors() {
+        try {
+            const res  = await fetch('https://api.sherwin-williams.com/shared-color-service/colors');
+            const data = await res.json();
+
+            allColors = data
+                .filter(c => c.hex && c.hex.length === 6)
+                .map(c => {
+                    const [r, g, b] = hexToRgb(c.hex);
+                    const [h, s, l] = rgbToHsl(r, g, b);
+                    return { ...c, r, g, b, h, s, l };
+                });
+
+            // Sort by hue → most saturated first within the same hue band
+            allColors.sort((a, b) => {
+                const dh = a.h - b.h;
+                if (Math.abs(dh) > 2) return dh;
+                return b.s - a.s;
+            });
+
+            document.getElementById('header-count').textContent =
+                `${allColors.length.toLocaleString()} colors`;
+
+            renderGrid(allColors);
+
+            // Show Primary colors immediately on load
+            refreshResults();
+
+        } catch (err) {
+            document.getElementById('color-grid').innerHTML =
+                `<p class="error-msg">Could not load paint catalog.<br><br>
+                 Make sure you are connected to the internet.<br><br>
+                 Error: ${err.message}</p>`;
+            document.getElementById('header-count').textContent = 'Failed to load';
+        }
+    }
+
+    loadColors();
+</script>
+</body>
+</html>

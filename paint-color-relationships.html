@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paint Color Relationships</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#12111a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Paint Colors">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: #12111a;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ── PAGE SYSTEM ── */
+        .page { display: none; flex: 1; overflow: hidden; position: relative; }
+        .page.active { display: flex; }
+
+        /* ── PAGE 1: COMPANY ── */
+        #page-company { justify-content: center; align-items: center; }
+
+        .center-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2.5rem;
+        }
+
+        .page-title {
+            font-size: 1.7rem;
+            font-weight: 300;
+            letter-spacing: 0.18em;
+            color: #fff;
+            text-transform: uppercase;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+
+        /* ── PAGE 2: FAMILY WHEEL ── */
+        #page-family {
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 1.75rem;
+        }
+
+        .page-label {
+            font-size: 0.9rem;
+            font-weight: 300;
+            letter-spacing: 0.2em;
+            color: #999;
+            text-transform: uppercase;
+        }
+
+        /* ── PAGE 3: EXPLORER ── */
+        #page-explorer { flex-direction: row; }
+
+        .browser {
+            width: 290px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #1e1d2e;
+        }
+
+        .browser-header {
+            padding: 0.65rem;
+            border-bottom: 1px solid #1e1d2e;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .browser-top {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .color-count {
+            font-size: 0.7rem;
+            color: #4a4a6a;
+            flex: 1;
+            text-align: right;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 0.45rem 0.7rem;
+            background: #1c1b2e;
+            color: #e0e0e0;
+            border: 1px solid #2e2d44;
+            border-radius: 6px;
+            font-size: 0.83rem;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        .search-input::placeholder { color: #4a4a6a; }
+        .search-input:focus { border-color: #5599ff; }
+
+        #color-grid {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.6rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 3px;
+            align-content: flex-start;
+            scrollbar-width: thin;
+            scrollbar-color: #2e2d44 transparent;
+        }
+        #color-grid::-webkit-scrollbar { width: 4px; }
+        #color-grid::-webkit-scrollbar-thumb { background: #2e2d44; border-radius: 2px; }
+
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 1.25rem 1.5rem;
+            gap: 1.25rem;
+            scrollbar-width: thin;
+            scrollbar-color: #2e2d44 transparent;
+        }
+        .right-panel::-webkit-scrollbar { width: 4px; }
+        .right-panel::-webkit-scrollbar-thumb { background: #2e2d44; border-radius: 2px; }
+
+        .wheel-section { display: flex; justify-content: center; }
+
+        .selected-and-rel {
+            display: flex;
+            gap: 1rem;
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+
+        .selected-card {
+            flex: 0 1 220px;
+            min-width: 160px;
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            padding: 0.85rem;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid #1e1d2e;
+            border-radius: 9px;
+            min-height: 82px;
+        }
+
+        .sel-swatch {
+            width: 58px;
+            height: 58px;
+            border-radius: 7px;
+            flex-shrink: 0;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .sel-info h3 { font-size: 0.92rem; font-weight: 500; color: #fff; line-height: 1.3; }
+        .sel-info .sel-id { font-size: 0.7rem; color: #666; margin: 0.15rem 0; }
+        .sel-info .sel-rgb { font-family: monospace; font-size: 0.7rem; color: #888; }
+
+        .rel-control {
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .results-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+
+        .result-card {
+            width: 130px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            cursor: pointer;
+        }
+
+        .result-swatch {
+            width: 130px;
+            height: 88px;
+            border-radius: 7px;
+            border: 1px solid rgba(255,255,255,0.07);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .result-card:hover .result-swatch {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+        }
+
+        .result-name { font-size: 0.78rem; font-weight: 500; color: #ccc; line-height: 1.3; }
+        .result-id   { font-size: 0.68rem; color: #666; }
+        .result-rgb  { font-family: monospace; font-size: 0.67rem; color: #777; }
+
+        /* ── SHARED COMPONENTS ── */
+        .swatch {
+            width: 44px;
+            height: 44px;
+            border-radius: 5px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.1s, border-color 0.1s;
+            flex-shrink: 0;
+            position: relative;
+        }
+        .swatch:hover { transform: scale(1.15); z-index: 2; }
+        .swatch.active { border-color: #fff; transform: scale(1.1); z-index: 1; }
+
+        .select-wrap { position: relative; display: inline-block; }
+        .select-wrap::after {
+            content: '▾';
+            position: absolute;
+            right: 0.8rem;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            color: #888;
+            font-size: 0.8rem;
+        }
+
+        select {
+            padding: 0.55rem 2rem 0.55rem 0.85rem;
+            background: #1c1b2e;
+            color: #e0e0e0;
+            border: 1px solid #2e2d44;
+            border-radius: 7px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            outline: none;
+            appearance: none;
+            -webkit-appearance: none;
+            transition: border-color 0.15s;
+        }
+        select:focus { border-color: #5599ff; }
+        select:disabled { opacity: 0.38; cursor: not-allowed; }
+
+        .btn-go {
+            padding: 0.55rem 1.6rem;
+            background: #5599ff;
+            color: #fff;
+            border: none;
+            border-radius: 7px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            letter-spacing: 0.04em;
+            transition: background 0.15s, opacity 0.15s;
+        }
+        .btn-go:hover:not(:disabled) { background: #4488ee; }
+        .btn-go:disabled { background: #1e1d2e; color: #555; cursor: not-allowed; border: 1px solid #2e2d44; }
+
+        .back-btn {
+            padding: 0.38rem 0.75rem;
+            background: transparent;
+            color: #777;
+            border: 1px solid #2e2d44;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            cursor: pointer;
+            transition: color 0.15s, border-color 0.15s;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .back-btn:hover { color: #ddd; border-color: #555; }
+
+        .field-label {
+            font-size: 0.68rem;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+            color: #666;
+        }
+
+        .empty-hint { color: #3a3a5a; font-size: 0.82rem; }
+
+        /* ── LOADING ── */
+        .loading-overlay {
+            position: absolute;
+            inset: 0;
+            background: #12111a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            color: #555;
+            font-size: 0.85rem;
+            z-index: 20;
+        }
+        .loading-overlay.hidden { display: none; }
+
+        .spinner {
+            width: 30px; height: 30px;
+            border: 2.5px solid #2e2d44;
+            border-top-color: #5599ff;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .error-msg {
+            color: #c55;
+            font-size: 0.82rem;
+            text-align: center;
+            line-height: 1.7;
+        }
+
+        /* ── PAGE 2 BACK BTN ── */
+        .p2-back {
+            position: absolute;
+            top: 1.25rem;
+            left: 1.25rem;
+        }
+    </style>
+</head>
+<body>
+
+<!-- ══ PAGE 1: COMPANY ══ -->
+<div class="page active" id="page-company">
+    <div class="center-box">
+        <h1 class="page-title">Select Your Company</h1>
+        <div class="input-row">
+            <div class="select-wrap">
+                <select id="company-select">
+                    <option value="">Choose a company…</option>
+                    <option value="sw">Sherwin-Williams</option>
+                    <option value="behr">Behr</option>
+                    <option value="ppg">PPG Paints</option>
+                    <option value="valspar">Valspar</option>
+                    <option value="dunn-edwards">Dunn-Edwards</option>
+                </select>
+            </div>
+            <button class="btn-go" id="btn-company-go" disabled>Go</button>
+        </div>
+    </div>
+</div>
+
+<!-- ══ PAGE 2: FAMILY WHEEL ══ -->
+<div class="page" id="page-family">
+    <button class="back-btn p2-back" id="back-to-company">← Back</button>
+    <p class="page-label">Select Your Color Family</p>
+    <svg id="family-wheel" width="500" height="500" viewBox="-250 -250 500 500"
+         style="filter:drop-shadow(0 6px 28px rgba(0,0,0,0.65));"></svg>
+    <button class="btn-go" id="btn-family-go" disabled>Go</button>
+    <div class="loading-overlay" id="loading-overlay">
+        <div class="spinner"></div>
+        <span id="loading-msg">Loading colors…</span>
+    </div>
+</div>
+
+<!-- ══ PAGE 3: EXPLORER ══ -->
+<div class="page" id="page-explorer">
+
+    <!-- Left: color browser -->
+    <div class="browser">
+        <div class="browser-header">
+            <div class="browser-top">
+                <button class="back-btn" id="back-to-family">← Back</button>
+                <div class="color-count" id="color-count"></div>
+            </div>
+            <input type="search" class="search-input" id="search"
+                   placeholder="Search colors…" autocomplete="off">
+        </div>
+        <div id="color-grid"></div>
+    </div>
+
+    <!-- Right: wheel + tool -->
+    <div class="right-panel">
+        <div class="wheel-section">
+            <svg id="explorer-wheel" width="330" height="330" viewBox="-165 -165 330 330"
+                 style="filter:drop-shadow(0 4px 18px rgba(0,0,0,0.5));"></svg>
+        </div>
+
+        <div class="selected-and-rel">
+            <div class="selected-card" id="selected-card">
+                <p class="empty-hint">Select a color from the palette</p>
+            </div>
+            <div class="rel-control">
+                <div class="field-label">Relationship</div>
+                <div class="select-wrap">
+                    <select id="relationship" disabled>
+                        <option value="">— choose —</option>
+                        <option value="primary">Primary</option>
+                        <option value="complement">Complement</option>
+                        <option value="triad">Triad</option>
+                        <option value="square">Square</option>
+                        <option value="tetradic">Tetradic</option>
+                        <option value="analogous">Analogous</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="results-grid" id="results">
+            <p class="empty-hint">Select a color and relationship to see matches</p>
+        </div>
+    </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+// STATE
+// ══════════════════════════════════════
+let allColors    = [];
+let familyMap    = {};
+let familyOrder  = [];
+let currentFamily  = null;
+let activeColorId  = null;
+let currentMode    = '';
+
+// ══════════════════════════════════════
+// COMPANY CONFIG
+// ══════════════════════════════════════
+const CN = 'https://raw.githubusercontent.com/jpederson/colornerd/gh-pages/json/';
+
+const COMPANIES = {
+    sw:             { name: 'Sherwin-Williams', loader: loadSW },
+    behr:           { name: 'Behr',             loader: () => loadColornerd(CN + 'behr.json') },
+    ppg:            { name: 'PPG Paints',       loader: () => loadColornerd(CN + 'ppg.json') },
+    valspar:        { name: 'Valspar',          loader: () => loadColornerd(CN + 'valspar.json') },
+    'dunn-edwards': { name: 'Dunn-Edwards',     loader: () => loadColornerd(CN + 'dunn-edwards.json') },
+};
+
+// ══════════════════════════════════════
+// COLOR MATH
+// ══════════════════════════════════════
+function hexToRgb(hex) {
+    return [parseInt(hex.slice(0,2),16), parseInt(hex.slice(2,4),16), parseInt(hex.slice(4,6),16)];
+}
+
+function rgbToHex(r,g,b) {
+    return [r,g,b].map(v => v.toString(16).padStart(2,'0')).join('');
+}
+
+function rgbToHsl(r,g,b) {
+    r/=255; g/=255; b/=255;
+    const max=Math.max(r,g,b), min=Math.min(r,g,b);
+    let h=0, s=0;
+    const l=(max+min)/2;
+    if (max!==min) {
+        const d=max-min;
+        s = l>0.5 ? d/(2-max-min) : d/(max+min);
+        switch(max) {
+            case r: h=((g-b)/d+(g<b?6:0))/6; break;
+            case g: h=((b-r)/d+2)/6; break;
+            case b: h=((r-g)/d+4)/6; break;
+        }
+    }
+    return [h*360, s*100, l*100];
+}
+
+function hueDist(a,b) { const d=Math.abs(a-b)%360; return d>180?360-d:d; }
+
+function findClosest(targetH, targetS, targetL, excludeIds=[]) {
+    let best=null, bestDist=Infinity;
+    for (const c of allColors) {
+        if (excludeIds.includes(c.colorId)) continue;
+        const dist = hueDist(c.h,targetH)*3 + Math.abs(c.s-targetS)*0.3 + Math.abs(c.l-targetL)*0.3;
+        if (dist<bestDist) { bestDist=dist; best=c; }
+    }
+    return best;
+}
+
+function findPrimary(targetH, excludeIds=[]) {
+    return allColors
+        .filter(c => !excludeIds.includes(c.colorId) && hueDist(c.h,targetH)<=30)
+        .sort((a,b) => b.s-a.s)[0] ?? null;
+}
+
+// ══════════════════════════════════════
+// FAMILY ASSIGNMENT
+// ══════════════════════════════════════
+const HUE_FAMILIES = [
+    { name:'Whites',   test:(h,s,l) => l>=82 },
+    { name:'Neutrals', test:(h,s,l) => s<12 },
+    { name:'Reds',     test:(h,s,l) => h>=330||h<15 },
+    { name:'Oranges',  test:(h,s,l) => h>=15&&h<50 },
+    { name:'Yellows',  test:(h,s,l) => h>=50&&h<80 },
+    { name:'Greens',   test:(h,s,l) => h>=80&&h<170 },
+    { name:'Blues',    test:(h,s,l) => h>=170&&h<260 },
+    { name:'Purples',  test:(h,s,l) => h>=260&&h<330 },
+];
+
+const FAMILY_DISPLAY_ORDER = ['Reds','Oranges','Yellows','Greens','Blues','Purples','Whites','Neutrals'];
+
+// Fixed perceptually accurate colors for each standard family.
+// Derived from catalog colors is unreliable — yellows need ~70% lightness to look vivid,
+// blues/purples look near-black at 50%, greens pull toward olive. These are used on the wheel only.
+const FAMILY_WHEEL_COLORS = {
+    'Reds':     '#D42B23',
+    'Oranges':  '#E8761C',
+    'Yellows':  '#DDB800',
+    'Greens':   '#2C9940',
+    'Blues':    '#2060C8',
+    'Purples':  '#7035B5',
+    'Whites':   '#F0EDE6',
+    'Neutrals': '#9A9288',
+};
+
+function assignFamily(h,s,l) {
+    for (const f of HUE_FAMILIES) if (f.test(h,s,l)) return f.name;
+    return 'Neutrals';
+}
+
+const SW_FAMILY_MAP = {
+    red:'Reds', orange:'Oranges', yellow:'Yellows', green:'Greens',
+    blue:'Blues', purple:'Purples', neutral:'Neutrals', white:'Whites'
+};
+
+function parseSWFamily(colorUrl) {
+    if (!colorUrl) return null;
+    const m = colorUrl.match(/\/([a-z]+)-paint-colors\//);
+    return m ? (SW_FAMILY_MAP[m[1]] ?? null) : null;
+}
+
+// ══════════════════════════════════════
+// DATA LOADING
+// ══════════════════════════════════════
+async function loadSW() {
+    const res  = await fetch('https://api.sherwin-williams.com/shared-color-service/colors');
+    const data = await res.json();
+    return data
+        .filter(c => c.hex && c.hex.length===6)
+        .map(c => {
+            const [r,g,b] = hexToRgb(c.hex);
+            const [h,s,l] = rgbToHsl(r,g,b);
+            const family  = parseSWFamily(c.colorUrl) || assignFamily(h,s,l);
+            return { colorId:String(c.colorId), identifier:c.identifier, name:c.name, hex:c.hex, r,g,b,h,s,l, family };
+        });
+}
+
+async function loadColornerd(url) {
+    const res  = await fetch(url);
+    const data = await res.json();
+    return data.map((c,i) => {
+        let hex = c.hex || '';
+        const rgbM = hex.match(/rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)/);
+        if (rgbM) hex = rgbToHex(+rgbM[1], +rgbM[2], +rgbM[3]);
+        hex = hex.replace('#','');
+        if (hex.length !== 6) return null;
+        const [r,g,b] = hexToRgb(hex);
+        const [h,s,l] = rgbToHsl(r,g,b);
+        return {
+            colorId: c.label || `idx-${i}`,
+            identifier: c.label || '',
+            name: c.name || 'Unknown',
+            hex, r, g, b, h, s, l,
+            family: assignFamily(h,s,l)
+        };
+    }).filter(Boolean);
+}
+
+function buildFamilies(colors) {
+    const map = {};
+    for (const c of colors) {
+        if (!map[c.family]) map[c.family] = [];
+        map[c.family].push(c);
+    }
+    // Sort each family lightest → darkest
+    for (const fname of Object.keys(map)) {
+        map[fname].sort((a,b) => b.l - a.l);
+    }
+    // Order families by display order, then any extras
+    const ordered = FAMILY_DISPLAY_ORDER.filter(f => map[f]);
+    for (const f of Object.keys(map)) if (!ordered.includes(f)) ordered.push(f);
+    return { map, ordered };
+}
+
+function getFamilyRepColor(colors) {
+    const vivid = colors.filter(c => c.l>=35 && c.l<=65).sort((a,b) => b.s-a.s)[0];
+    return vivid || [...colors].sort((a,b) => b.s-a.s)[0] || colors[0];
+}
+
+// ══════════════════════════════════════
+// WHEEL DRAWING
+// ══════════════════════════════════════
+function toXY(r, deg) {
+    const rad = (deg-90) * Math.PI/180;
+    return [r*Math.cos(rad), r*Math.sin(rad)];
+}
+
+function arcPath(s, e, outerR, innerR) {
+    const large = (e-s)>180?1:0;
+    const [ox1,oy1]=toXY(outerR,s), [ox2,oy2]=toXY(outerR,e);
+    const [ix1,iy1]=toXY(innerR,e), [ix2,iy2]=toXY(innerR,s);
+    const f = n => n.toFixed(3);
+    return `M${f(ox1)} ${f(oy1)} A${outerR} ${outerR} 0 ${large} 1 ${f(ox2)} ${f(oy2)} L${f(ix1)} ${f(iy1)} A${innerR} ${innerR} 0 ${large} 0 ${f(ix2)} ${f(iy2)}Z`;
+}
+
+function drawFamilyWheel(svgEl, fNames, selectedFamily, outerR, innerR, onSelect) {
+    svgEl.innerHTML = '';
+    const n      = fNames.length;
+    const segDeg = 360 / n;
+    const gap    = 1.0;
+    const midR   = (outerR + innerR) / 2;
+    const fSize  = outerR > 200 ? 12 : 9;
+
+    fNames.forEach((fname, i) => {
+        const colors = familyMap[fname] || [];
+        const isSel  = fname === selectedFamily;
+
+        // Use fixed wheel color for known families; fall back to catalog-derived for custom families
+        const fixedHex = FAMILY_WHEEL_COLORS[fname];
+        let fill, bright;
+        if (fixedHex) {
+            fill   = fixedHex;
+            const [fr,fg,fb] = hexToRgb(fixedHex.slice(1));
+            bright = (0.299*fr + 0.587*fg + 0.114*fb) / 255;
+        } else {
+            const rep = getFamilyRepColor(colors);
+            fill   = rep ? `#${rep.hex}` : '#555';
+            bright = rep ? (0.299*rep.r + 0.587*rep.g + 0.114*rep.b)/255 : 0.5;
+        }
+
+        const sDeg = i*segDeg + gap;
+        const eDeg = (i+1)*segDeg - gap;
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+        path.setAttribute('d', arcPath(sDeg, eDeg, outerR, innerR));
+        path.setAttribute('fill', fill);
+        path.setAttribute('opacity', isSel ? '1' : '0.72');
+        if (isSel) {
+            path.setAttribute('stroke','#fff');
+            path.setAttribute('stroke-width','3');
+            path.setAttribute('stroke-linejoin','round');
+        }
+        path.style.cursor = 'pointer';
+        path.style.transition = 'opacity 0.15s';
+        path.title = fname;
+
+        const captured = isSel;
+        path.addEventListener('mouseenter', () => { if (!captured) path.setAttribute('opacity','0.92'); });
+        path.addEventListener('mouseleave', () => { if (!captured) path.setAttribute('opacity','0.72'); });
+        path.addEventListener('click', () => onSelect(fname));
+        svgEl.appendChild(path);
+
+        // Label (only if arc is wide enough)
+        const arcSpan = segDeg - 2*gap;
+        if (arcSpan >= (outerR > 200 ? 24 : 30)) {
+            const midDeg = (i + 0.5) * segDeg;
+            const [tx,ty] = toXY(midR, midDeg);
+            const text = document.createElementNS('http://www.w3.org/2000/svg','text');
+            text.setAttribute('x', tx.toFixed(2));
+            text.setAttribute('y', ty.toFixed(2));
+            text.setAttribute('text-anchor','middle');
+            text.setAttribute('dominant-baseline','middle');
+            text.setAttribute('fill', bright < 0.52 ? 'rgba(255,255,255,0.92)' : 'rgba(0,0,0,0.72)');
+            text.setAttribute('font-size', String(fSize));
+            text.setAttribute('font-family','Segoe UI,system-ui,sans-serif');
+            text.setAttribute('font-weight','500');
+            text.setAttribute('pointer-events','none');
+            text.textContent = fname;
+            svgEl.appendChild(text);
+        }
+    });
+
+    // Dark center
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx',0); circle.setAttribute('cy',0);
+    circle.setAttribute('r', innerR-4);
+    circle.setAttribute('fill','#12111a');
+    circle.setAttribute('pointer-events','none');
+    svgEl.appendChild(circle);
+}
+
+// ══════════════════════════════════════
+// RELATIONSHIPS
+// ══════════════════════════════════════
+function getRelationshipColors(color) {
+    if (currentMode === 'primary') {
+        const r = findPrimary(0);
+        const g = findPrimary(120, r ? [r.colorId] : []);
+        const b = findPrimary(240, [r?.colorId, g?.colorId].filter(Boolean));
+        return [r,g,b].filter(Boolean);
+    }
+    if (!color) return [];
+    const {h,s,l,colorId} = color;
+    const ex = [colorId];
+    switch (currentMode) {
+        case 'complement': {
+            const c1 = findClosest((h+180)%360, s, l, ex);
+            return [color, c1].filter(Boolean);
+        }
+        case 'triad': {
+            const c1 = findClosest((h+120)%360, s, l, ex); if(c1)ex.push(c1.colorId);
+            const c2 = findClosest((h+240)%360, s, l, ex);
+            return [color,c1,c2].filter(Boolean);
+        }
+        case 'square': {
+            const c1 = findClosest((h+90)%360,  s, l, ex); if(c1)ex.push(c1.colorId);
+            const c2 = findClosest((h+180)%360, s, l, ex); if(c2)ex.push(c2.colorId);
+            const c3 = findClosest((h+270)%360, s, l, ex);
+            return [color,c1,c2,c3].filter(Boolean);
+        }
+        case 'tetradic': {
+            const c1 = findClosest((h+60)%360,  s, l, ex); if(c1)ex.push(c1.colorId);
+            const c2 = findClosest((h+180)%360, s, l, ex); if(c2)ex.push(c2.colorId);
+            const c3 = findClosest((h+240)%360, s, l, ex);
+            return [color,c1,c2,c3].filter(Boolean);
+        }
+        case 'analogous': {
+            const prev = findClosest((h-30+360)%360, s, l, ex); if(prev)ex.push(prev.colorId);
+            const next = findClosest((h+30)%360, s, l, ex);
+            return [prev,color,next].filter(Boolean);
+        }
+        default: return [];
+    }
+}
+
+// ══════════════════════════════════════
+// RENDERING
+// ══════════════════════════════════════
+function renderGrid(colors) {
+    const grid = document.getElementById('color-grid');
+    grid.innerHTML = '';
+    document.getElementById('color-count').textContent = `${colors.length.toLocaleString()} colors`;
+    if (!colors.length) {
+        grid.innerHTML = '<p style="color:#3a3a5a;font-size:0.8rem;padding:0.5rem;">No matches</p>';
+        return;
+    }
+    const frag = document.createDocumentFragment();
+    for (const c of colors) {
+        const el = document.createElement('div');
+        el.className = 'swatch' + (c.colorId === activeColorId ? ' active' : '');
+        el.style.background = `#${c.hex}`;
+        el.title = `${c.name}${c.identifier ? ' (' + c.identifier + ')' : ''}`;
+        el.dataset.id = c.colorId;
+        el.addEventListener('click', () => selectColor(c.colorId));
+        frag.appendChild(el);
+    }
+    grid.appendChild(frag);
+}
+
+function renderSelectedCard(color) {
+    const card = document.getElementById('selected-card');
+    if (!color) {
+        card.innerHTML = '<p class="empty-hint">Select a color from the palette</p>';
+        return;
+    }
+    card.innerHTML = `
+        <div class="sel-swatch" style="background:#${color.hex};"></div>
+        <div class="sel-info">
+            <h3>${color.name}</h3>
+            ${color.identifier ? `<div class="sel-id">${color.identifier}</div>` : ''}
+            <div class="sel-rgb">rgb(${color.r}, ${color.g}, ${color.b})</div>
+        </div>`;
+}
+
+function renderResults(colors) {
+    const container = document.getElementById('results');
+    if (!colors || !colors.length) {
+        container.innerHTML = '<p class="empty-hint">Select a color and relationship to see matches</p>';
+        return;
+    }
+    container.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    for (const c of colors) {
+        const card = document.createElement('div');
+        card.className = 'result-card';
+        card.innerHTML = `
+            <div class="result-swatch" style="background:#${c.hex};"></div>
+            <div class="result-name">${c.name}</div>
+            ${c.identifier ? `<div class="result-id">${c.identifier}</div>` : ''}
+            <div class="result-rgb">rgb(${c.r}, ${c.g}, ${c.b})</div>`;
+        card.querySelector('.result-swatch').addEventListener('click', () => selectColor(c.colorId));
+        frag.appendChild(card);
+    }
+    container.appendChild(frag);
+}
+
+// ══════════════════════════════════════
+// STATE MUTATIONS
+// ══════════════════════════════════════
+function selectColor(colorId) {
+    activeColorId = colorId;
+    const color   = allColors.find(c => c.colorId === colorId) ?? null;
+    document.querySelectorAll('#color-grid .swatch').forEach(el => {
+        el.classList.toggle('active', el.dataset.id === colorId);
+    });
+    renderSelectedCard(color);
+    const relSel = document.getElementById('relationship');
+    relSel.disabled = false;
+    if (currentMode && color) renderResults(getRelationshipColors(color));
+    else if (currentMode === 'primary') renderResults(getRelationshipColors(null));
+    else renderResults([]);
+}
+
+function selectFamily(fname) {
+    // Called from page 2 wheel
+    currentFamily = fname;
+    drawFamilyWheel(
+        document.getElementById('family-wheel'),
+        familyOrder, fname, 230, 90,
+        f => selectFamily(f)
+    );
+    document.getElementById('btn-family-go').disabled = false;
+}
+
+function selectFamilyInExplorer(fname) {
+    // Called from page 3 wheel — resets selection
+    currentFamily  = fname;
+    activeColorId  = null;
+    currentMode    = '';
+    drawFamilyWheel(
+        document.getElementById('explorer-wheel'),
+        familyOrder, fname, 153, 60,
+        f => selectFamilyInExplorer(f)
+    );
+    renderGrid(familyMap[fname] || []);
+    renderSelectedCard(null);
+    const relSel = document.getElementById('relationship');
+    relSel.value   = '';
+    relSel.disabled = true;
+    renderResults([]);
+    document.getElementById('search').value = '';
+}
+
+// ══════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════
+function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+
+// ══════════════════════════════════════
+// EVENT HANDLERS
+// ══════════════════════════════════════
+document.getElementById('company-select').addEventListener('change', function () {
+    document.getElementById('btn-company-go').disabled = !this.value;
+});
+
+document.getElementById('btn-company-go').addEventListener('click', async () => {
+    const compId = document.getElementById('company-select').value;
+    if (!compId) return;
+
+    // Reset
+    allColors = []; familyMap = {}; familyOrder = [];
+    currentFamily = null; activeColorId = null; currentMode = '';
+    document.getElementById('btn-family-go').disabled = true;
+    document.getElementById('family-wheel').innerHTML = '';
+
+    showPage('page-family');
+    const overlay = document.getElementById('loading-overlay');
+    overlay.innerHTML = '<div class="spinner"></div><span id="loading-msg">Loading colors…</span>';
+    overlay.classList.remove('hidden');
+
+    try {
+        const company = COMPANIES[compId];
+        overlay.querySelector('span').textContent = `Loading ${company.name} colors…`;
+        allColors = await company.loader();
+        const { map, ordered } = buildFamilies(allColors);
+        familyMap   = map;
+        familyOrder = ordered;
+
+        overlay.classList.add('hidden');
+        drawFamilyWheel(
+            document.getElementById('family-wheel'),
+            familyOrder, null, 230, 90,
+            f => selectFamily(f)
+        );
+    } catch (err) {
+        overlay.innerHTML = `
+            <p class="error-msg">Failed to load colors.<br>${err.message}</p>
+            <button class="back-btn" id="err-back">← Back</button>`;
+        document.getElementById('err-back').addEventListener('click', () => showPage('page-company'));
+    }
+});
+
+document.getElementById('btn-family-go').addEventListener('click', () => {
+    if (!currentFamily) return;
+    showPage('page-explorer');
+    drawFamilyWheel(
+        document.getElementById('explorer-wheel'),
+        familyOrder, currentFamily, 153, 60,
+        f => selectFamilyInExplorer(f)
+    );
+    renderGrid(familyMap[currentFamily] || []);
+    renderSelectedCard(null);
+    document.getElementById('relationship').value   = '';
+    document.getElementById('relationship').disabled = true;
+    renderResults([]);
+    document.getElementById('search').value = '';
+});
+
+document.getElementById('back-to-company').addEventListener('click', () => {
+    showPage('page-company');
+});
+
+document.getElementById('back-to-family').addEventListener('click', () => {
+    showPage('page-family');
+    drawFamilyWheel(
+        document.getElementById('family-wheel'),
+        familyOrder, currentFamily, 230, 90,
+        f => selectFamily(f)
+    );
+});
+
+document.getElementById('search').addEventListener('input', function () {
+    const q = this.value.trim().toLowerCase();
+    const base = familyMap[currentFamily] || [];
+    const list = q
+        ? base.filter(c => c.name.toLowerCase().includes(q) || c.identifier.toLowerCase().includes(q))
+        : base;
+    renderGrid(list);
+    if (activeColorId) {
+        const el = document.querySelector(`#color-grid .swatch[data-id="${activeColorId}"]`);
+        if (el) el.classList.add('active');
+    }
+});
+
+document.getElementById('relationship').addEventListener('change', function () {
+    currentMode = this.value;
+    if (!currentMode) { renderResults([]); return; }
+    if (currentMode === 'primary') { renderResults(getRelationshipColors(null)); return; }
+    if (!activeColorId) { renderResults([]); return; }
+    const color = allColors.find(c => c.colorId === activeColorId) ?? null;
+    if (color) renderResults(getRelationshipColors(color));
+});
+
+</script>
+
+<script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js');
+    }
+</script>
+</body>
+</html>
